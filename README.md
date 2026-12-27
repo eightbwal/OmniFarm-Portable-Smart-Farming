@@ -36,6 +36,7 @@ Selain subsistem **Hidroponik NFT**, purwarupa OmniFarm juga direalisasikan seca
 4. [**04 — Backend FastAPI, Basis Data, & API Reference**](docs/04-backend-dan-api.md) — Daftar seluruh endpoint REST, skema SQLite WAL *append-only*, dan mekanisme backup/restore.
 5. [**05 — Frontend & Web Dashboard**](docs/05-frontend-dan-dashboard.md) — Modul JavaScript SPA dan alur integrasi ke API backend.
 6. [**06 — Infrastruktur Jetson Nano, Layanan & Operasional**](docs/06-infrastruktur-dan-operasional.md) — Unit `systemd`, Bot Telegram, watchdog, web terminal (`ttyd`), dan panduan operasional.
+7. [**07 — Live Digital Twin (Hidroponik NFT & Media Tanah)**](docs/07-digital-twin.md) — Arsitektur SVG interaktif, pemetaan elemen ↔ register PLC, animasi aliran/dosing, failsafe, layar penuh, dan modal jadwal Grow Light.
 
 ---
 

@@ -13,7 +13,7 @@ Antarmuka web berada di folder [`frontend/`](../frontend/) dan disajikan langsun
 | `js/auth.js` | Autentikasi login/logout, *heartbeat* sesi, penanganan konflik `HTTP 409` (single-device), unggah/hapus foto profil, manajemen akun admin, dan *force-logout*. |
 | `js/data.js` | Definisi metadata 12 parameter sensor, satuan, warna tema, dan batas default. |
 | `js/charts.js` | Grafik tren HTML5 Canvas, indikator status deteksi port sensor (`/api/sensor-health`), dan sinkronisasi setpoint dari grafik/panel. |
-| `js/digital_twin.js` | Visualisasi *Digital Twin* panel & instalasi OmniFarm serta pengaturan setpoint/jadwal lampu langsung ke `/api/manual-control/setpoints`. |
+| `js/digital_twin.js` | Visualisasi *Digital Twin* panel & instalasi OmniFarm serta pengaturan setpoint/jadwal lampu langsung ke `/api/manual-control/setpoints`. Dokumentasi lengkap tersedia di [`07-digital-twin.md`](07-digital-twin.md). |
 | `js/manual_control.js` | Panel kontrol manual aktuator real-time (`Y000`–`Y010`), switch mode **Auto / Manual (`M25`)**, kontrol grup hidroponik/tanah/lampu, dan tombol **Emergency Off**. |
 | `js/export.js` | Pembuatan & ekspor laporan data sensor dan riwayat aktivasi pompa berdasarkan rentang tanggal/jam/parameter. |
 | `js/i18n.js` | Dukungan terjemahan / label antarmuka. |
