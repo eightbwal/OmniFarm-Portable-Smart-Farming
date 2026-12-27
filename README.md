@@ -107,18 +107,6 @@ Berdasarkan matriks evaluasi 8 kriteria teknis terhadap mikrokontroler, SBC, dan
 
 ---
 
-## Anggaran Biaya (BOM)
-
-| No | Kategori Komponen | Jumlah Item | Total Biaya |
-| --- | --- | --- | --- |
-| 1 | Subsistem Hidroponik dan Panel Kendali Utama | 59 item | Rp 13.806.965 |
-| 2 | Subsistem Integrasi Media Tanah | 25 item | Rp 2.881.758 |
-| | **Total Anggaran Biaya Proyek Terpadu** | **84 item** | **Rp 16.688.723** |
-
-Komponen utama subsistem hidroponik & panel antara lain: HMI Haiwell B7H 7" (Rp 2.783.760), PLC Easycon FX3U-32MR (Rp 2.280.000), Sensor TDS 2000 ppm Modbus RS485 (Rp 1.750.000), DFRobot SEN0161-V2 pH Sensor (Rp 1.080.000), Gully hidroponik + baja ringan (Rp 495.000), 4× Pompa peristaltik 12 V (Rp 425.600), 2× PSU HDR-30-24 DIN Rail (Rp 350.000), dan 9× Relai Omron MY2N 12 V (Rp 234.000).
-
----
-
 ## Hasil Pengujian & Evaluasi
 
 ### 1. Kalibrasi Sensor, Repeatability, dan Drift
