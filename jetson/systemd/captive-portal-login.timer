@@ -1,0 +1,14 @@
+[Unit]
+Description=Timer Auto-Login Captive Portal setiap 10 detik
+
+[Timer]
+# Jalankan 5 detik setelah sistem/user service aktif
+OnBootSec=5s
+OnStartupSec=5s
+# Jalankan ulang 30 detik setelah pengecekan sebelumnya selesai
+OnUnitInactiveSec=10s
+# Tingkat akurasi agar tidak di-delay oleh sistem (default systemd 1 menit)
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

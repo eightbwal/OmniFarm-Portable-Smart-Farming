@@ -1,0 +1,395 @@
+#!/bin/bash
+# wifi-switch - Alat Pengelola dan Pengalih Wi-Fi Universal (Jetson Nano)
+# Mendukung mode interaktif (menu nomor), CLI cepat, dan auto-rollback aman.
+
+set -u
+
+# Pastikan dijalankan sebagai root (otomatis sudo jika dipanggil user biasa)
+if [ "$(id -u)" -ne 0 ]; then
+  exec sudo "$0" "$@"
+fi
+
+DEV="${WIFI_DEV:-wlan0}"
+ROLLBACK=1
+AUTO_BACK=""
+PASSWORD=""
+
+# Utility fungsi
+state_of()     { nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v d="$DEV" '$1==d{print $2}'; }
+current_conn() { nmcli -t -f DEVICE,CONNECTION device 2>/dev/null | awk -F: -v d="$DEV" '$1==d{print $2}'; }
+wifi_ip()      { ip -4 -o addr show "$DEV" 2>/dev/null | awk '{print $4}' | head -1; }
+wifi_gw()      { ip route show dev "$DEV" 2>/dev/null | awk '/default/ {print $3}' | head -1; }
+
+log() {
+  logger -t wifi-switch -- "$*"
+  echo "[wifi-switch] $*"
+}
+
+print_status() {
+  local cur_ssid cur_bssid cur_driver cur_state cur_ip cur_gw
+  cur_state="$(state_of)"
+  cur_driver="$(cat "/sys/class/net/$DEV/device/uevent" 2>/dev/null | grep DRIVER | cut -d= -f2 || echo unknown)"
+  cur_ssid="$(iwgetid -r "$DEV" 2>/dev/null || echo '-')"
+  cur_bssid="$(iwgetid -a -r "$DEV" 2>/dev/null || echo '-')"
+  cur_ip="$(wifi_ip)"
+  cur_gw="$(wifi_gw)"
+
+  echo "=========================================================="
+  echo "               STATUS WI-FI JETSON NANO                   "
+  echo "=========================================================="
+  echo "Interface    : $DEV"
+  echo "Driver       : $cur_driver (nl80211)"
+  echo "Status       : $cur_state"
+  echo "Profil Aktif : $(current_conn)"
+  echo "SSID         : $cur_ssid"
+  echo "BSSID (AP)   : $cur_bssid"
+  echo "Alamat IP    : ${cur_ip:-<belum dapat IP>}"
+  echo "Gateway      : ${cur_gw:-<tidak ada>}"
+  printf "Koneksi Web  : "
+  if ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1; then
+    echo "TERHUBUNG KE INTERNET (OK)"
+  elif [ "$cur_state" = "connected" ]; then
+    echo "LOKAL/PORTAL SAJA (Tidak ada akses internet langsung)"
+  else
+    echo "TERPUTUS"
+  fi
+  echo "=========================================================="
+}
+
+get_wifi_list() {
+  # Rescan dan ambil daftar yang dideduplikasi berdasarkan SSID terbaik
+  nmcli dev wifi rescan >/dev/null 2>&1 || true
+  sleep 2
+
+  local saved_profiles
+  saved_profiles="$(nmcli -t -f NAME connection show 2>/dev/null)"
+
+  nmcli -t -f IN-USE,SSID,SIGNAL,BARS,SECURITY,CHAN dev wifi list 2>/dev/null | awk -F: -v saved="$saved_profiles" '
+  BEGIN {
+    n_saved = split(saved, s_arr, "\n")
+    for (i = 1; i <= n_saved; i++) {
+      if (s_arr[i] != "") saved_map[s_arr[i]] = 1
+    }
+    count = 0
+  }
+  {
+    inuse = $1
+    ssid = $2
+    signal = $3 + 0
+    bars = $4
+    sec = $5
+    chan = $6
+
+    if (ssid == "" || ssid == "--") next;
+
+    if (!(ssid in seen)) {
+      order[count++] = ssid
+      seen[ssid] = 1
+      best_sig[ssid] = signal
+      best_bars[ssid] = bars
+      best_sec[ssid] = (sec != "" ? sec : "Open")
+      best_inuse[ssid] = inuse
+      best_chan[ssid] = chan
+    } else {
+      if (signal > best_sig[ssid]) {
+        best_sig[ssid] = signal
+        best_bars[ssid] = bars
+        best_chan[ssid] = chan
+      }
+      if (inuse == "*") best_inuse[ssid] = "*"
+      if (sec != "" && best_sec[ssid] == "Open") best_sec[ssid] = sec
+    }
+  }
+  END {
+    for (i = 0; i < count; i++) {
+      s = order[i]
+      status = ""
+      if (best_inuse[s] == "*") {
+        status = "TERHUBUNG"
+      } else if (s in saved_map) {
+        status = "Tersimpan"
+      }
+      printf "%s\t%s\t%d\t%s\t%s\t%s\t%s\n", (best_inuse[s]=="*"?"*":" "), s, best_sig[s], best_bars[s], best_sec[s], best_chan[s], status
+    }
+  }'
+}
+
+show_wifi_table() {
+  local list="$1"
+  echo "================================================================================="
+  printf " %-4s  %-28s  %-12s  %-16s  %-6s  %-10s\n" "No" "SSID Wi-Fi" "Sinyal" "Keamanan" "Saluran" "Status"
+  echo "---------------------------------------------------------------------------------"
+
+  local idx=1
+  while IFS=$'\t' read -r inuse ssid sig bars sec chan status; do
+    [ -z "$ssid" ] && continue
+    local marker=" "
+    [ "$inuse" = "*" ] && marker="*"
+    printf "[%2d]%s %-28s  %3d%% %-6s  %-16s  Ch %-4s  %-10s\n" "$idx" "$marker" "$ssid" "$sig" "$bars" "$sec" "$chan" "$status"
+    idx=$((idx + 1))
+  done <<< "$list"
+  echo "================================================================================="
+}
+
+connect_network() {
+  local target_ssid="$1"
+  local pass="${2:-}"
+  local prev_conn
+  prev_conn="$(current_conn)"
+
+  if [ -z "$target_ssid" ]; then
+    echo "Nama SSID tidak boleh kosong."
+    return 1
+  fi
+
+  if [ "$prev_conn" = "$target_ssid" ] && [ "$(state_of)" = "connected" ]; then
+    echo "Sudah terhubung ke '$target_ssid'."
+    return 0
+  fi
+
+  log "Menghubungkan ke Wi-Fi: '$target_ssid'..."
+  wpa_cli -i "$DEV" BLACKLIST clear >/dev/null 2>&1 || true
+
+  # Cek apakah profil sudah tersimpan di NetworkManager
+  local saved_name=""
+  if nmcli -t -f NAME connection show 2>/dev/null | grep -Fxq "$target_ssid"; then
+    saved_name="$target_ssid"
+  else
+    local match
+    match="$(nmcli -t -f NAME,802-11-wireless.ssid connection show 2>/dev/null | awk -F: -v s="$target_ssid" '$2==s{print $1; exit}')"
+    [ -n "$match" ] && saved_name="$match"
+  fi
+
+  local success=0
+  local attempt=1
+
+  while [ $attempt -le 2 ]; do
+    log "Percobaan $attempt/2..."
+    if [ -n "$saved_name" ]; then
+      timeout 25 nmcli --wait 20 connection up "$saved_name" >/tmp/wifi-switch.out 2>&1
+    elif [ -n "$pass" ]; then
+      timeout 25 nmcli --wait 20 dev wifi connect "$target_ssid" password "$pass" ifname "$DEV" >/tmp/wifi-switch.out 2>&1
+    else
+      timeout 25 nmcli --wait 20 dev wifi connect "$target_ssid" ifname "$DEV" >/tmp/wifi-switch.out 2>&1
+    fi
+
+    if [ "$(state_of)" = "connected" ] && [ -n "$(wifi_ip)" ]; then
+      success=1
+      break
+    fi
+
+    log "Percobaan $attempt gagal (state=$(state_of)). Mengulang..."
+    nmcli device disconnect "$DEV" >/dev/null 2>&1 || true
+    wpa_cli -i "$DEV" BLACKLIST clear >/dev/null 2>&1 || true
+    sleep 2
+    attempt=$((attempt + 1))
+  done
+
+  if [ $success -eq 1 ]; then
+    log "BERHASIL TERHUBUNG: $target_ssid"
+    log "IP   : $(wifi_ip)"
+    log "BSSID: $(iwgetid -a -r "$DEV" 2>/dev/null || echo '-')"
+
+    # Notifikasi portal jika UnpadAccessRegistration
+    if [[ "$target_ssid" =~ UnpadAccessRegistration ]]; then
+      echo ""
+      echo "--------------------------------------------------------"
+      echo "ℹ️  Tersambung ke UnpadAccessRegistration."
+      echo "    Buka browser Anda dan kunjungi:"
+      echo "    👉 http://goah.unpad.ac.id"
+      echo "--------------------------------------------------------"
+      echo ""
+      if [ -z "$AUTO_BACK" ]; then
+        AUTO_BACK=15
+      fi
+    fi
+
+    # Auto-back timer jika diatur
+    if [ -n "$AUTO_BACK" ] && [ "$AUTO_BACK" -gt 0 ] 2>/dev/null && [ -n "$prev_conn" ] && [ "$prev_conn" != "$target_ssid" ]; then
+      systemctl stop wifi-autoback.timer >/dev/null 2>&1 || true
+      if systemd-run --collect --on-active="${AUTO_BACK}min" --unit=wifi-autoback \
+           /usr/local/bin/wifi-switch connect "$prev_conn" >/dev/null 2>&1; then
+        log "Auto-back aktif: akan kembali otomatis ke '$prev_conn' dalam $AUTO_BACK menit."
+      fi
+    fi
+
+    return 0
+  else
+    log "GAGAL terhubung ke '$target_ssid'."
+    cat /tmp/wifi-switch.out 2>/dev/null | tail -3
+    if [ "$ROLLBACK" -eq 1 ] && [ -n "$prev_conn" ]; then
+      log "Mengembalikan koneksi aman ke '$prev_conn'..."
+      nmcli connection up "$prev_conn" >/dev/null 2>&1 || true
+      if [ "$(state_of)" = "connected" ]; then
+        log "Koneksi berhasil dipulihkan ke '$prev_conn'."
+      fi
+    fi
+    return 1
+  fi
+}
+
+interactive_menu() {
+  while true; do
+    echo "Memindai jaringan Wi-Fi di sekitar..."
+    local list
+    list="$(get_wifi_list)"
+
+    if [ -z "$list" ]; then
+      echo "Tidak ada jaringan Wi-Fi yang terdeteksi."
+      read -r -p "Tekan [Enter] untuk memindai ulang, atau 'q' untuk keluar: " ans
+      [[ "$ans" =~ ^[qQ] ]] && exit 0
+      continue
+    fi
+
+    show_wifi_table "$list"
+
+    # Simpan array ssid dan sec
+    declare -a arr_ssid
+    declare -a arr_sec
+    declare -a arr_status
+    local count=0
+
+    while IFS=$'\t' read -r inuse ssid sig bars sec chan status; do
+      [ -z "$ssid" ] && continue
+      count=$((count + 1))
+      arr_ssid[count]="$ssid"
+      arr_sec[count]="$sec"
+      arr_status[count]="$status"
+    done <<< "$list"
+
+    echo "Opsi: [1-$count] Pilih jaringan  |  [r] Refresh daftar  |  [s] Status  |  [q] Keluar"
+    read -r -p "Pilihan Anda: " choice
+
+    case "$choice" in
+      [qQ]|exit)
+        echo "Selesai."
+        exit 0
+        ;;
+      [rR]|refresh)
+        continue
+        ;;
+      [sS]|status)
+        print_status
+        read -r -p "Tekan [Enter] untuk kembali ke menu..." _
+        continue
+        ;;
+      *)
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "$count" ]; then
+          local sel_ssid="${arr_ssid[$choice]}"
+          local sel_sec="${arr_sec[$choice]}"
+          local sel_status="${arr_status[$choice]}"
+
+          if [ "$sel_status" = "TERHUBUNG" ]; then
+            echo "Anda sudah terhubung ke '$sel_ssid'."
+            read -r -p "Tekan [Enter] untuk kembali ke menu..." _
+            continue
+          fi
+
+          local pass_input=""
+          if [ "$sel_status" != "Tersimpan" ] && [ "$sel_sec" != "Open" ] && [[ ! "$sel_sec" =~ 802.1X ]]; then
+            read -r -s -p "Masukkan password untuk '$sel_ssid': " pass_input
+            echo ""
+          fi
+
+          connect_network "$sel_ssid" "$pass_input"
+          read -r -p "Tekan [Enter] untuk kembali ke menu..." _
+        else
+          echo "Pilihan tidak valid."
+          sleep 1
+        fi
+        ;;
+    esac
+  done
+}
+
+usage() {
+  cat <<EOF
+wifi-switch - Pengelola & Pengalih Wi-Fi Jetson Nano
+
+Pemakaian:
+  wifi-switch                          Menu interaktif memilih nomor jaringan
+  wifi-switch list                     Tampilkan daftar semua Wi-Fi di sekitar
+  wifi-switch status                   Cek status koneksi, IP, dan internet
+  wifi-switch connect <SSID> [pwd]     Hubungkan ke SSID tertentu
+  wifi-switch disconnect               Putuskan Wi-Fi
+  wifi-switch forget <SSID>            Hapus profil tersimpan
+
+Opsi tambahan untuk connect:
+  --auto-back <menit>   Kembali ke Wi-Fi sebelumnya otomatis setelah N menit
+  --no-rollback         Jangan kembalikan koneksi jika gagal terhubung
+
+Contoh:
+  wifi-switch
+  wifi-switch list
+  wifi-switch connect "tselhome-7D43"
+  wifi-switch connect "UnpadAccessRegistration"
+  wifi-switch connect "Hotspot-Saya" "password123"
+EOF
+}
+
+# Parsing argumen utama
+CMD="${1:-}"
+
+if [ -z "$CMD" ]; then
+  if [ -t 0 ]; then
+    interactive_menu
+  else
+    show_wifi_table "$(get_wifi_list)"
+  fi
+  exit 0
+fi
+
+case "$CMD" in
+  status)
+    print_status
+    exit 0
+    ;;
+  list|scan)
+    show_wifi_table "$(get_wifi_list)"
+    exit 0
+    ;;
+  disconnect)
+    log "Memutuskan koneksi $DEV..."
+    nmcli device disconnect "$DEV"
+    exit 0
+    ;;
+  forget|delete|remove)
+    TARGET="${2:-}"
+    if [ -z "$TARGET" ]; then
+      echo "Sebutkan nama SSID/profil yang ingin dihapus."
+      exit 1
+    fi
+    nmcli connection delete "$TARGET"
+    exit 0
+    ;;
+  help|-h|--help)
+    usage
+    exit 0
+    ;;
+  connect)
+    shift
+    TARGET="${1:-}"
+    [ -n "$TARGET" ] && shift
+    ;;
+  *)
+    # Shorthand: wifi-switch <SSID> [password] [options]
+    TARGET="$CMD"
+    shift
+    ;;
+esac
+
+# Parse options
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --auto-back)   AUTO_BACK="${2:-0}"; shift 2 || shift ;;
+    --no-rollback) ROLLBACK=0; shift ;;
+    *)
+      if [ -z "$PASSWORD" ]; then
+        PASSWORD="$1"
+      fi
+      shift
+      ;;
+  esac
+done
+
+connect_network "$TARGET" "$PASSWORD"

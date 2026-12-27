@@ -1,0 +1,13 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=Captive Portal Auto Login Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+SuccessExitStatus=3
+Type=oneshot
+WorkingDirectory=/home/farming/Dokumen/captive-portal
+ExecStart=/bin/bash /home/farming/Dokumen/captive-portal/captive-portal-login.sh
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,67 @@
+{
+  "timestamp_utc": "20261216T092945Z",
+  "host": "192.168.1.10",
+  "port": 5556,
+  "attempts": [
+    {
+      "profile_name": "enq_05",
+      "request_hex": "05",
+      "response_hex": "06",
+      "success": true,
+      "parsed_summary": "ACK (0x06)",
+      "error": null,
+      "request_dump": "0000: 05                                               .",
+      "response_dump": "0000: 06                                               ."
+    },
+    {
+      "profile_name": "stx_02_rejected",
+      "request_hex": "02 45 30 30 38 30 30 30 30 34 03 44 34",
+      "response_hex": null,
+      "success": false,
+      "parsed_summary": null,
+      "error": "Easycon TCP exchange timed out after 500 ms: timed out",
+      "request_dump": "0000: 02 45 30 30 38 30 30 30 30 34 03 44 34           .E00800004.D4",
+      "response_dump": null
+    },
+    {
+      "profile_name": "stx_82_e00_d8000",
+      "request_hex": "82 45 30 30 38 30 30 30 30 34 03 44 34",
+      "response_hex": "02 43 38 30 30 46 46 35 45 03 45 34",
+      "success": true,
+      "parsed_summary": "D8000=200, D8001=24319",
+      "error": null,
+      "request_dump": "0000: 82 45 30 30 38 30 30 30 30 34 03 44 34           .E00800004.D4",
+      "response_dump": "0000: 02 43 38 30 30 46 46 35 45 03 45 34              .C800FF5E.E4"
+    },
+    {
+      "profile_name": "stx_82_e01_params_8000",
+      "request_hex": "82 45 30 31 38 30 30 30 31 30 03 44 32",
+      "response_hex": "02 31 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 32 30 32 30 32 30 32 30 32 30 32 30 32 30 32 30 03 31 34",
+      "success": true,
+      "parsed_summary": "OK (16 B): 10000000000000002020202020202020",
+      "error": null,
+      "request_dump": "0000: 82 45 30 31 38 30 30 30 31 30 03 44 32           .E01800010.D2",
+      "response_dump": "0000: 02 31 30 30 30 30 30 30 30 30 30 30 30 30 30 30  .100000000000000\n0010: 30 32 30 32 30 32 30 32 30 32 30 32 30 32 30 32  0202020202020202\n0020: 30 03 31 34                                      0.14"
+    },
+    {
+      "profile_name": "stx_82_e01_ladder_805c",
+      "request_hex": "82 45 30 31 38 30 35 43 31 30 03 45 41",
+      "response_hex": "02 30 34 33 34 46 41 46 46 36 34 35 38 30 41 43 38 46 43 46 46 36 46 35 38 31 34 43 38 32 38 43 38 03 36 37",
+      "success": true,
+      "parsed_summary": "OK (16 B): 0434faff64580ac8fcff6f5814c828c8",
+      "error": null,
+      "request_dump": "0000: 82 45 30 31 38 30 35 43 31 30 03 45 41           .E01805C10.EA",
+      "response_dump": "0000: 02 30 34 33 34 46 41 46 46 36 34 35 38 30 41 43  .0434FAFF64580AC\n0010: 38 46 43 46 46 36 46 35 38 31 34 43 38 32 38 43  8FCFF6F5814C828C\n0020: 38 03 36 37                                      8.67"
+    },
+    {
+      "profile_name": "stx_82_e01_oob_0000_nak",
+      "request_hex": "82 45 30 31 30 30 30 30 31 30 03 43 41",
+      "response_hex": "15",
+      "success": false,
+      "parsed_summary": null,
+      "error": "Easycon PLC returned NAK (0x15).",
+      "request_dump": "0000: 82 45 30 31 30 30 30 30 31 30 03 43 41           .E01000010.CA",
+      "response_dump": "0000: 15                                               ."
+    }
+  ]
+}
