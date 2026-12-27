@@ -1,0 +1,8 @@
+[Unit]
+Description=Watchdog layanan OmniFarm (backend, terminal, tunnel Cloudflare)
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/omnifarm-watchdog.sh
+Nice=10

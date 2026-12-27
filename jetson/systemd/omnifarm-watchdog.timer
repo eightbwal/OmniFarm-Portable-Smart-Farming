@@ -1,0 +1,8 @@
+[Unit]
+Description=Pemeriksaan layanan OmniFarm setiap 15 detik
+[Timer]
+OnBootSec=5s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+[Install]
+WantedBy=timers.target

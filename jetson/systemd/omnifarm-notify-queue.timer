@@ -1,0 +1,8 @@
+[Unit]
+Description=Percobaan ulang antrean Telegram OmniFarm setiap 10 detik
+[Timer]
+OnBootSec=5s
+OnUnitInactiveSec=5s
+AccuracySec=1s
+[Install]
+WantedBy=timers.target

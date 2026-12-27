@@ -1,0 +1,6 @@
+[Unit]
+Description=Kirim ulang antrean notifikasi Telegram OmniFarm
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/omnifarm-notify.sh --drain

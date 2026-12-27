@@ -1,0 +1,15 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=OmniFarm Web Terminal (ttyd) - akses Jetson dari mana saja
+After=network-online.target
+
+[Service]
+Type=simple
+User=farming
+WorkingDirectory=/home/farming
+ExecStart=/bin/bash -lc 'exec /usr/local/bin/ttyd -i 127.0.0.1 -p 7681 -c "omnifarm:$(cat /etc/omnifarm-terminal.pass)" -W --max-clients 4 -t fontSize=15 -t titleFixed=OmniFarm-Jetson /bin/bash -l'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

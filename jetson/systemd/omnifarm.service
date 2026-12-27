@@ -1,0 +1,19 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=OmniFarm Smart Farming Backend, Frontend & Data Logger
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=farming
+WorkingDirectory=/home/farming/Dokumen/Web_Data
+ExecStart=/usr/bin/python3 /home/farming/Dokumen/Web_Data/backend/main.py
+Restart=always
+RestartSec=3
+TimeoutStartSec=60
+TimeoutStopSec=20
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

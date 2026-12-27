@@ -1,0 +1,8 @@
+tunnel: YOUR_CLOUDFLARE_TUNNEL_ID
+credentials-file: /home/farming/.cloudflared/YOUR_CLOUDFLARE_TUNNEL_ID.json
+ingress:
+  - hostname: omnifarm.site
+    service: http://localhost:8000
+  - hostname: terminal.omnifarm.site
+    service: http://localhost:7681
+  - service: http_status:404

@@ -1,0 +1,32 @@
+# Database & runtime data
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+*.log
+backups/
+profile_photos/
+public_url.txt
+
+# Secrets & environment
+.env
+*.conf
+!*.conf.example
+*credentials*.json
+*.pem
+*.key
+omnifarm-terminal.pass
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Backup / temporary files
+*.bak
+*.bak_*
+*.tmp
+.DS_Store
+Thumbs.db

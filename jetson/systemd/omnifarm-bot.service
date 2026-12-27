@@ -1,0 +1,18 @@
+[Unit]
+Description=OmniFarm Telegram Interactive Bot Daemon
+After=network-online.target omnifarm.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/farming/Dokumen/Web_Data
+ExecStart=/usr/bin/python3 /usr/local/bin/omnifarm-bot.py
+Restart=always
+RestartSec=5
+KillMode=process
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
